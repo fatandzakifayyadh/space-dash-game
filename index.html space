@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Galactic Eclipse - The Final Stand</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background: #000000;
+            overflow: hidden;
+            font-family: 'Segoe UI', 'Orbitron', 'Press Start 2P', monospace;
+            touch-action: none;
+        }
+
+        /* Fullscreen canvas */
+        canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: block;
+            cursor: none;
+            background: radial-gradient(ellipse at center, #0a0f2a, #020108);
+        }
+
+        /* UI Overlay - transparan di atas canvas */
+        .ui-overlay {
+            position: fixed;
+            top: 20px;
+            left: 0;
+            right: 0;
+            display: flex;
+            justify-content: center;
+            gap: 25px;
+            flex-wrap: wrap;
+            z-index: 100;
+            pointer-events: none;
+            font-family: 'Orbitron', monospace;
+            padding: 0 20px;
+        }
+
+        .ui-card {
+            background: rgba(0, 0, 0, 0.65);
+            backdrop-filter: blur(15px);
+            border-radius: 60px;
+            padding: 10px 28px;
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #ffefcf;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            border: 1px solid rgba(255, 215, 100, 0.6);
+            box-shadow: 0 8px 20px rgba(0,0,0,0.5);
+            pointer-events: auto;
+        }
+
+        .ui-card span:first-child {
+            font-size: 0.8rem;
+            background: #000000aa;
+            padding: 5px 14px;
+            border-radius: 50px;
+            letter-spacing: 1px;
+        }
+
+        .restart-button {
+            background: linear-gradient(145deg, #ffbd44, #ff9100);
+            border: none;
+            font-family: 'Orbitron', monospace;
+            font-weight: bold;
+            padding: 8px 32px;
+            border-radius: 60px;
+            font-size: 1rem;
+            color: #1f1805;
+            cursor: pointer;
+            transition: 0.08s linear;
+            box-shadow: 0 5px 0 #994d0a;
+            pointer-events: auto;
+        }
+
+        .restart-button:active {
+            transform: translateY(2px);
+            box-shadow: 0 2px 0 #994d0a;
+        }
+
+        .info-legend {
+            position: fixed;
+            bottom: 15px;
+            left: 15px;
+            right: 15px;
+            background: rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(10px);
+            border-radius: 40px;
+            padding: 8px 18px;
+            font-size: 0.7rem;
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 18px;
+            color: #ffebc2;
+            font-weight: bold;
+            z-index: 100;
+            pointer-events: none;
+            font-family: monospace;
+        }
+
+        kbd {
+            background: #2d2412;
+            padding: 2px 10px;
+            border-radius: 30px;
+            margin: 0 4px;
+            color: #ffc857;
+        }
+
+        .message-area {
+            position: fixed;
+            bottom: 85px;
+            left: 20px;
+            right: 20px;
+            text-align: center;
+            background: #000000aa;
+            border-radius: 40px;
+            padding: 8px;
+            font-size: 0.85rem;
+            color: #fff0b5;
+            font-weight: bold;
+            backdrop-filter: blur(12px);
+            z-index: 100;
+            pointer-events: none;
+            transition: 0.2s;
+        }
+
+        @media (max-width: 700px) {
+            .ui-card { font-size: 1rem; padding: 6px 18px; gap: 8px; }
+            .restart-button { font-size: 0.8rem; padding: 6px 20px; }
+            .info-legend { font-size: 0.55rem; gap: 8px; bottom: 8px; }
+            .message-area { bottom: 70px; font-size: 0.7rem; }
+        }
+    </style>
+</head>
+<body>
+<div class="ui-overlay">
+    <div class="ui-card"><span>✨ SKOR</span> <span id="scoreDisplay">0</span></div>
+    <div class="ui-card"><span>❤️ NYAWA</span> <span id="livesDisplay">5</span></div>
+    <div class="ui-card"><span>⚡ COMBO</span> <span id="comboDisplay">0x</span></div>
+    <div class="ui-card"><span>🏆 HIGH</span> <span id="highDisplay">0</span></div>
+    <button class="restart-button" id="resetBtn">🌌 RESTART COSMOS</button>
+</div>
+<div class="info-legend">
+    <div>🎮 <kbd>←</kbd> <kbd>→</kbd> / <kbd>🖱️ geser mouse</kbd></div>
+    <div>💥 ELEMENTAL CRYSTALS: 🔥 +20 | ❄️ +30 | ⚡ +50 | ☠️ VOID -1 nyawa</div>
+    <div>🌟 POWER: 💚 Hati | ⭐ Double Score | 🛡️ Shield | 🌪️ Vortex | ✨ <kbd>SPASI</kbd> : SUPERNOVA (area blast)</div>
+    <div>👾 BOSS GALACTIC (skor 1500 & 3000) => hadiah +777 skor</div>
+</div>
+<div id="statusMsg" class="message-area">🌠 GUARDIAN OF COSMOS — selamatkan alam semesta! 🌠</div>
+
+<canvas id="gameCanvas"></canvas>
+
+<script>
+    (function(){
+        // ---------- KANVAS FULLSCREEN DINAMIS ----------
+        const canvas = document.getElementById('gameCanvas');
+        let ctx = canvas.getContext('2d');
+        let W = window.innerWidth;
+        let H = window.innerHeight;
+        
+        function resizeCanvas() {
+            W = window.innerWidth;
+            H = window.innerHeight;
+            canvas.width = W;
+            canvas.height = H;
+        }
+        window.addEventListener('resize', () => { resizeCanvas(); draw(); });
+        resizeCanvas();
+        
+        // ---------- DOM elements ----------
+        const scoreSpan = document.getElementById('scoreDisplay');
+        const livesSpan = document.getElementById('livesDisplay');
+        const comboSpan = document.getElementById('comboDisplay');
+        const highSpan = document.getElementById('highDisplay');
+        const msgDiv = document.getElementById('statusMsg');
+        
+        // ---------- GAME STATE ----------
+        let gameActive = true;
+        let score = 0;
+        let lives = 5;
+        let combo = 0;
+        let highScore = localStorage.getItem('cosmicEclipse') ? parseInt(localStorage.getItem('cosmicEclipse')) : 0;
+        highSpan.innerText = highScore;
+        
+        // ---------- PLAYER (STARSHIP) ----------
+        let playerW = 85;
+        let playerH = 82;
+        let playerX = (W - playerW) / 2;
+        const playerY = H - 110;
+        let moveLeft = false, moveRight = false;
+        let playerSpeed = 9;
+        
+        // skill supernova
+        let supernovaActive = false;
+        let supernovaTimer = 0;
+        
+        // pointer/touch
+        let pointerActive = false;
+        let pointerX = null;
+        
+        // ---------- WORLD OBJECTS ----------
+        let items = [];         // kristal & power-up
+        let enemies = [];       // musuh void
+        let particles = [];
+        let explosions = [];
+        let beams = [];          // efek laser sinar
+        
+        // power-ups status
+        let doubleScore = false, doubleTimer = 0;
+        let shieldActive = false, shieldTimer = 0;
+        let vortexActive = false, vortexTimer = 0;
+        
+        // dynamic difficulty
+        let fallSpeed = 2.6;
+        const BASE_SPEED = 2.6;
+        let spawnCounter = 0;
+        let spawnDelay = 24;
+        
+        // BOSS
+        let bossActive = false;
+        let bossHealth = 0;
+        let bossX = 0, bossY = 80;
+        let bossShootCd = 0;
+        
+        // efek cuaca (hujan meteor, kabut)
+        let weatherParticles = [];
+        let weatherType = 'stars';
+        
+        // ---------- Helper Function ----------
+        function updateUI() {
+            scoreSpan.innerText = Math.floor(score);
+            livesSpan.innerText = lives;
+            comboSpan.innerText = `${combo}x`;
+            if(score > highScore) {
+                highScore = Math.floor(score);
+                highSpan.innerText = highScore;
+                localStorage.setItem('cosmicEclipse', highScore);
+            }
+        }
+        
+        function addParticles(x, y, color, count=16, sizeMax=7) {
+            for(let i=0;i<count;i++) {
+                particles.push({
+                    x, y, vx: (Math.random()-0.5)*5, vy: (Math.random()-0.5)*5 - 1.5,
+                    life: 1.0, decay: 0.018+Math.random()*0.02, color, size: Math.random()*sizeMax+2
+                });
+            }
+        }
+        
+        function addExplosion(x, y, intense=false) {
+            let c = intense? 35 : 20;
+            for(let i=0;i<c;i++) {
+                explosions.push({
+                    x, y, vx: (Math.random()-0.5)*6, vy: (Math.random()-0.5)*5 - 1.2,
+                    life: 1.0, size: Math.random()*8+3, color: `hsl(${Math.random()*60+20}, 85%, 65%)`
+                });
+            }
+        }
+        
+        function screenShake(intensity=10) {
+            canvas.style.transform = `translate(${Math.random()*intensity - intensity/2}px, ${Math.random()*intensity/3}px)`;
+            setTimeout(()=> canvas.style.transform = '', 90);
+        }
+        
+        function updateEffects() {
+            for(let i=0;i<particles.length;i++) {
+                particles[i].x += particles[i].vx;
+                particles[i].y += particles[i].vy;
+                particles[i].life -= particles[i].decay;
+                if(particles[i].life <= 0 || particles[i].y > H+100) particles.splice(i,1), i--;
+            }
+            for(let i=0;i<explosions.length;i++) {
+                explosions[i].x += explosions[i].vx;
+                explosions[i].y += explosions[i].vy;
+                explosions[i].life -= 0.035;
+                if(explosions[i].life <=0) explosions.splice(i,1), i--;
+            }
+            for(let i=0;i<beams.length;i++) {
+                beams[i].life -= 0.03;
+                if(beams[i].life <=0) beams.splice(i,1), i--;
+            }
+            // weather particles
+            if(weatherParticles.length < 80 && Math.random()<0.3) {
+                weatherParticles.push({ x: Math.random()*W, y: -10, size: Math.random()*4+1, speed: Math.random()*3+2 });
+            }
+            for(let i=0;i<weatherParticles.length;i++) {
+                weatherParticles[i].y += weatherParticles[i].speed;
+                if(weatherParticles[i].y > H+50) weatherParticles.splice(i,1), i--;
+            }
+        }
+        
+        // ---------- SPAWN ITEMS & ENEMIES ----------
+        function spawnItem() {
+            let r = Math.random();
+            let type = '', value=0, radius=14, color='#fff';
+            if(r < 0.55) { // elemental crystals
+                let el = Math.random();
+                if(el<0.4) { type='fire'; value=20; radius=13; color='#ff6a4b'; }
+                else if(el<0.7) { type='ice'; value=30; radius=14; color='#6ac4ff'; }
+                else { type='thunder'; value=50; radius=15; color='#f7d44a'; }
+            }
+            else if(r < 0.72) { // enemy void
+                type='void'; value=-1;
+                enemies.push({ x: Math.random()*(W-60)+30, y: -20, radius:16, type:'void', hp:1, speedY: fallSpeed*0.9 });
+                return;
+            }
+            else {
+                let pow = Math.random();
+                if(pow<0.34) { type='heart'; value=1; radius=14; color='#ff6e7f'; }
+                else if(pow<0.67) { type='star'; value=0; radius=13; color='#ffe484'; }
+                else { type='shield'; value=0; radius=13; color='#7ae0ff'; }
+            }
+            items.push({ x: Math.random()*(W - radius*2)+radius, y: -radius, type, value, radius, color });
+        }
+        
+        function spawnEnemyExtra() {
+            if(Math.random()<0.35 && !bossActive && gameActive) {
+                enemies.push({ x: Math.random()*(W-60)+30, y: -25, radius:15, type:'void', hp:1, speedY: fallSpeed*0.88 });
+            }
+        }
+        
+        // ---------- BOSS SYSTEM ----------
+        function summonBoss() {
+            if(bossActive) return;
+            bossActive = true;
+            bossHealth = 90;
+            bossX = W/2 - 80;
+            bossY = 65;
+            msgDiv.innerHTML = `🌀☠️ BOSS NEBULA DARKNESS muncul! Gunakan SUPER (SPASI) atau Thunder Crystal! ☠️🌀`;
+            addExplosion(bossX+80, bossY+50, true);
+            screenShake(12);
+        }
+        
+        function updateBoss() {
+            if(!bossActive) return;
+            bossX += Math.sin(Date.now() * 0.007) * 1.6;
+            bossX = Math.min(Math.max(bossX, 30), W-140);
+            bossShootCd++;
+            if(bossShootCd > 48 && gameActive) {
+                bossShootCd = 0;
+                let targetX = playerX + playerW/2;
+                let dx = targetX - (bossX+70);
+                let dy = (playerY+40) - (bossY+55);
+                let len = Math.hypot(dx,dy);
+                if(len>0.1) {
+                    let vx = dx/len * 4.6;
+                    let vy = dy/len * 4.6;
+                    enemies.push({ x: bossX+65, y: bossY+45, radius:13, type:'boss_shot', hp:1, vx, vy, isProjectile:true });
+                }
+            }
+            if(bossHealth <= 0) {
+                bossActive = false;
+                score += 777;
+                combo += 15;
+                addExplosion(bossX+80, bossY+50, true);
+                addParticles(bossX+70, bossY+50, '#ffcc88', 55, 10);
+                msgDiv.innerHTML = `🏆 EPIC VICTORY! +777 SKOR! 🏆`;
+                updateUI();
+                screenShake(15);
+                setTimeout(()=> msgDiv.innerHTML = `✨ Kumpulkan kristal elemen untuk kekuatan tertinggi ✨`, 2500);
+            }
+        }
+        
+        // ---------- SUPERNOVA (SPACE) ----------
+        function activateSupernova() {
+            if(!gameActive) return;
+            supernovaActive = true;
+            supernovaTimer = 22;
+            // hapus semua musuh dan rusak boss
+            for(let i=0;i<enemies.length;i++) {
+                let e = enemies[i];
+                if(e.type === 'void' || e.type === 'boss_shot') {
+                    beams.push({ x: e.x, y: e.y, tx: e.x+20, ty: e.y-20, life: 0.5 });
+                    enemies.splice(i,1); i--;
+                    addParticles(e.x, e.y, '#ffaa77', 10);
+                    score += 12;
+                }
+            }
+            if(bossActive) {
+                bossHealth -= 22;
+                addParticles(bossX+Math.random()*120, bossY+Math.random()*80, '#ffffaa', 25);
+                screenShake(10);
+                if(bossHealth<=0) bossHealth=0;
+            }
+            addExplosion(playerX+playerW/2, playerY+20, true);
+            msgDiv.innerHTML = `💥 SUPERNOVA MENERANGI KEGELAPAN! 💥`;
+            setTimeout(()=> { if(gameActive && !bossActive) msgDiv.innerHTML = `✨ Gunakan elemen dengan strategi ✨`; }, 1300);
+        }
+        
+        // ---------- UPDATE WORLD (GERAK, SPAWN) ----------
+        function updateWorld() {
+            if(!gameActive) return;
+            let speedMult = 1.0;
+            let dynamic = Math.min(6.2, BASE_SPEED + Math.floor(score/450) * 0.45);
+            fallSpeed = dynamic;
+            if(supernovaActive) { supernovaTimer--; if(supernovaTimer<=0) supernovaActive=false; }
+            
+            // items movement
+            for(let i=0;i<items.length;i++) {
+                if(vortexActive) {
+                    let targetX = playerX + playerW/2;
+                    let dx = targetX - items[i].x;
+                    items[i].x += dx * 0.14;
+                    items[i].x = Math.min(Math.max(items[i].x, items[i].radius+6), W-items[i].radius-6);
+                }
+                items[i].y += fallSpeed;
+                if(items[i].y + items[i].radius > H+80) items.splice(i,1), i--;
+            }
+            // enemies movement
+            for(let i=0;i<enemies.length;i++) {
+                let e = enemies[i];
+                if(e.isProjectile) { e.x += e.vx; e.y += e.vy; }
+                else e.y += (e.speedY || fallSpeed);
+                if(e.y + e.radius > H+100 || e.x<-100 || e.x>W+100) enemies.splice(i,1), i--;
+            }
+            
+            // power timers
+            if(doubleScore) { doubleTimer--; if(doubleTimer<=0) doubleScore=false; }
+            if(shieldActive) { shieldTimer--; if(shieldTimer<=0) shieldActive=false; }
+            if(vortexActive) { vortexTimer--; if(vortexTimer<=0) vortexActive=false; }
+            
+            // spawn system
+            spawnDelay = Math.max(14, 26 - Math.floor(score/350));
+            spawnCounter++;
+            if(spawnCounter >= spawnDelay && !bossActive) {
+                spawnCounter = 0;
+                spawnItem();
+                spawnEnemyExtra();
+                if(score>600 && Math.random()<0.2) spawnItem();
+            }
+            // boss summon: 1500 & 3000
+            if(!bossActive && score >= 1500 && score < 1550) summonBoss();
+            if(!bossActive && score >= 3000 && score < 3060) summonBoss();
+            if(bossActive) updateBoss();
+        }
+        
+        // ---------- COLLISION PLAYER vs everything ----------
+        function handleCollisions() {
+            const left = playerX, right = playerX+playerW, top = playerY, bottom = playerY+playerH;
+            // items
+            for(let i=0;i<items.length;i++) {
+                let it = items[i];
+                const cX = Math.max(left, Math.min(it.x, right));
+                const cY = Math.max(top, Math.min(it.y, bottom));
+                if(Math.hypot(cX - it.x, cY - it.y) < it.radius) {
+                    if(it.type === 'fire' || it.type === 'ice' || it.type === 'thunder') {
+                        let gain = it.value;
+                        if(doubleScore) gain *= 2;
+                        score += gain;
+                        combo++;
+                        if(combo>45) combo=45;
+                        updateUI();
+                        addParticles(it.x, it.y, it.color, 14, 6);
+                        msgDiv.innerHTML = `✨ +${gain} ${it.type.toUpperCase()} ✨ COMBO ${combo}x!`;
+                        items.splice(i,1); i--;
+                    }
+                    else if(it.type === 'heart') {
+                        lives = Math.min(lives+1, 9);
+                        updateUI();
+                        addParticles(it.x, it.y, '#ff9aae', 18);
+                        msgDiv.innerHTML = `💚 +1 NYAWA! Kekuatan pulih 💚`;
+                        items.splice(i,1); i--;
+                    }
+                    else if(it.type === 'star') {
+                        doubleScore = true; doubleTimer = 400;
+                        addParticles(it.x, it.y, '#fff5b0', 22, 8);
+                        msgDiv.innerHTML = `⭐ DOUBLE SCORE AKTIF (7 detik)! ⭐`;
+                        items.splice(i,1); i--;
+                    }
+                    else if(it.type === 'shield') {
+                        shieldActive = true; shieldTimer = 420;
+                        addParticles(it.x, it.y, '#aaf0ff', 20);
+                        msgDiv.innerHTML = `🛡️ PERISAI KOSMIK! 🛡️`;
+                        items.splice(i,1); i--;
+                    }
+                }
+            }
+            // enemies collision
+            for(let i=0;i<enemies.length;i++) {
+                let e = enemies[i];
+                const cX = Math.max(left, Math.min(e.x, right));
+                const cY = Math.max(top, Math.min(e.y, bottom));
+                if(Math.hypot(cX - e.x, cY - e.y) < e.radius) {
+                    if(shieldActive) {
+                        addParticles(e.x, e.y, '#ccffff', 12);
+                        msgDiv.innerHTML = `🛡️ SHIELD menahan void!`;
+                    } else {
+                        lives--;
+                        combo = 0;
+                        updateUI();
+                        addExplosion(e.x, e.y);
+                        screenShake(6);
+                        msgDiv.innerHTML = `💀 Void strike! Nyawa tersisa ${lives}`;
+                        if(lives <= 0) { gameActive = false; msgDiv.innerHTML = `💀 GAME OVER — RESTART UNTUK MENYELAMATKAN GALAKSI 💀`; }
+                    }
+                    enemies.splice(i,1); i--;
+                }
+            }
+        }
+        
+        // player movement
+        function updatePlayer() {
+            if(!gameActive) return;
+            let move = 0;
+            if(moveLeft) move = -1;
+            if(moveRight) move = 1;
+            if(pointerActive && pointerX !== null) {
+                let newX = pointerX - playerW/2;
+                playerX = Math.min(Math.max(newX, 0), W - playerW);
+            } else {
+                playerX += move * playerSpeed;
+                playerX = Math.min(Math.max(playerX, 0), W - playerW);
+            }
+        }
+        
+        // ---------- DRAWING EPIC & CINEMATIC ----------
+        let time = 0;
+        function draw() {
+            ctx.clearRect(0,0,W,H);
+            time += 0.02;
+            // deep space gradient
+            let grad = ctx.createLinearGradient(0,0,0,H);
+            grad.addColorStop(0, '#04081a');
+            grad.addColorStop(1, '#010208');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0,0,W,H);
+            
+            // nebula core
+            ctx.globalAlpha = 0.35;
+            for(let i=0;i<3;i++) {
+                ctx.fillStyle = `rgba(${100+Math.sin(time)*40}, 50, 150, 0.2)`;
+                ctx.beginPath(); ctx.ellipse(W/2 + Math.sin(time*0.5)*40, H/3, 200, 150, 0, 0, Math.PI*2); ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+            
+            // bintang-bintang gemerlap
+            for(let i=0;i<400;i++) {
+                let sx = (i*131)%W, sy = (i*253)%H;
+                ctx.fillStyle = `rgba(255,240,180,${0.3+Math.sin(time*2+i)*0.2})`;
+                ctx.beginPath(); ctx.arc(sx, sy, (i%3)+1, 0, Math.PI*2); ctx.fill();
+            }
+            
+            // weather (hujan meteor)
+            for(let wp of weatherParticles) {
+                ctx.fillStyle = '#ffb87a';
+                ctx.beginPath(); ctx.rect(wp.x, wp.y, 3, 8); ctx.fill();
+            }
+            
+            // items drawing
+            for(let it of items) {
+                ctx.shadowBlur = 12;
+                ctx.shadowColor = it.color;
+                if(it.type === 'fire') { ctx.fillStyle='#ff5e3a'; ctx.beginPath(); ctx.ellipse(it.x,it.y,it.radius-1,it.radius-1,0,0,Math.PI*2); ctx.fill(); }
+                else if(it.type === 'ice') { ctx.fillStyle='#52d0ff'; ctx.fillRect(it.x-9, it.y-9, 18, 18); }
+                else if(it.type === 'thunder') { ctx.fillStyle='#f7e05e'; ctx.beginPath(); ctx.moveTo(it.x,it.y-12); ctx.lineTo(it.x+9,it.y); ctx.lineTo(it.x,it.y+12); ctx.lineTo(it.x-9,it.y); ctx.fill(); }
+                else if(it.type === 'heart') { ctx.fillStyle='#ff6a7c'; ctx.beginPath(); ctx.moveTo(it.x,it.y-5); ctx.bezierCurveTo(it.x-8,it.y-12,it.x-12,it.y-2,it.x,it.y+5); ctx.bezierCurveTo(it.x+12,it.y-2,it.x+8,it.y-12,it.x,it.y-5); ctx.fill(); }
+                else if(it.type === 'star') { ctx.fillStyle='#ffdd88'; for(let s=0;s<5;s++){ let ang=(s*72-90)*Math.PI/180; let x1=it.x+Math.cos(ang)*12; let y1=it.y+Math.sin(ang)*12; if(s===0) ctx.moveTo(x1,y1); else ctx.lineTo(x1,y1); ang=(s*72+36-90)*Math.PI/180; let x2=it.x+Math.cos(ang)*5; let y2=it.y+Math.sin(ang)*5; ctx.lineTo(x2,y2); } ctx.fill(); }
+                else if(it.type === 'shield') { ctx.fillStyle='#4ac7ff'; ctx.beginPath(); ctx.arc(it.x, it.y, 11,0,Math.PI*2); ctx.fill(); ctx.fillStyle='white'; ctx.font='bold 14px monospace'; ctx.fillText('🛡️', it.x-7, it.y+5); }
+                ctx.shadowBlur=0;
+            }
+            // enemies
+            for(let e of enemies) {
+                ctx.fillStyle = '#c26eff';
+                ctx.beginPath(); ctx.ellipse(e.x, e.y, e.radius-2, e.radius-2,0,0,Math.PI*2); ctx.fill();
+                ctx.fillStyle='#551a8a'; ctx.beginPath(); ctx.arc(e.x-4, e.y-3, 3,0,Math.PI*2); ctx.fill();
+            }
+            
+            // player STARSHIP (canggih)
+            ctx.shadowBlur = 10;
+            ctx.fillStyle = '#46a0ff';
+            ctx.fillRect(playerX, playerY, playerW, playerH);
+            ctx.fillStyle = '#9ad0ff';
+            ctx.beginPath(); ctx.ellipse(playerX+playerW/2, playerY-12, 35, 18, 0, 0, Math.PI*2); ctx.fill();
+            ctx.fillStyle = '#ffeaa7';
+            ctx.beginPath(); ctx.moveTo(playerX+playerW-18, playerY+28); ctx.lineTo(playerX+playerW-5, playerY+45); ctx.lineTo(playerX+playerW-28, playerY+45); ctx.fill();
+            ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(playerX+playerW-22, playerY+22, 10, 0, Math.PI*2); ctx.fill();
+            ctx.fillStyle='#37240e'; ctx.beginPath(); ctx.arc(playerX+playerW-25, playerY+20, 3.5, 0, Math.PI*2); ctx.fill();
+            
+            // supernova effect
+            if(supernovaActive) {
+                ctx.fillStyle = 'rgba(255,200,100,0.7)';
+                ctx.beginPath(); ctx.arc(playerX+playerW/2, playerY+20, 55, 0, Math.PI*2); ctx.fill();
+            }
+            
+            // boss
+            if(bossActive) {
+                ctx.fillStyle = '#4c2c6e';
+                ctx.fillRect(bossX, bossY, 160, 100);
+                ctx.fillStyle = '#b27de0';
+                ctx.beginPath(); ctx.ellipse(bossX+80, bossY+55, 65, 48, 0, 0, Math.PI*2); ctx.fill();
+                ctx.fillStyle='#ffb56e'; ctx.beginPath(); ctx.ellipse(bossX+55, bossY+48, 18, 14,0,0,Math.PI*2); ctx.fill();
+                ctx.fillStyle='black'; ctx.beginPath(); ctx.arc(bossX+50, bossY+44, 5,0,Math.PI*2); ctx.fill();
+                ctx.fillStyle='white'; ctx.font='bold 18px monospace'; ctx.fillText(`❤️ ${bossHealth}`, bossX+55, bossY+95);
+            }
+            
+            // particles & explosions
+            for(let p of particles) { ctx.globalAlpha=p.life; ctx.fillStyle=p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.size,0,Math.PI*2); ctx.fill(); }
+            for(let ex of explosions) { ctx.globalAlpha=ex.life; ctx.fillStyle=ex.color; ctx.fillRect(ex.x, ex.y, ex.size, ex.size); }
+            for(let b of beams) { ctx.globalAlpha=b.life; ctx.strokeStyle='#fffa80'; ctx.lineWidth=6; ctx.beginPath(); ctx.moveTo(b.x,b.y); ctx.lineTo(b.tx,b.ty); ctx.stroke(); }
+            ctx.globalAlpha=1;
+            
+            // status texts
+            if(doubleScore || shieldActive || vortexActive) {
+                ctx.font = 'bold 18px "Orbitron"'; ctx.fillStyle = '#ffe4a3';
+                ctx.fillText(`${doubleScore?'⭐2X SKORE ':''}${shieldActive?'🛡️SHIELD ':''}${vortexActive?'🌀VORTEX':''}`, 25, 65);
+            }
+            if(supernovaActive) ctx.fillText('💥 SUPERNOVA ACTIVE 💥', 25, 105);
+            
+            if(!gameActive) {
+                ctx.fillStyle = 'rgba(0,0,0,0.85)'; ctx.fillRect(0,0,W,H);
+                ctx.font = 'bold 48px "Orbitron"'; ctx.fillStyle = '#ffcf7a'; ctx.fillText('GAME OVER', W/2-180, H/2-60);
+                ctx.font = '24px monospace'; ctx.fillText(`SKOR: ${Math.floor(score)}  |  HIGH: ${highScore}`, W/2-200, H/2+30);
+            }
+        }
+        
+        // ---------- GAME LOOP ----------
+        let anim;
+        function gameLoop() {
+            if(gameActive) {
+                updatePlayer();
+                updateWorld();
+                handleCollisions();
+                updateEffects();
+                if(lives <= 0) gameActive = false;
+            }
+            draw();
+            anim = requestAnimationFrame(gameLoop);
+        }
+        
+        // ---------- RESET ----------
+        function resetGame() {
+            gameActive = true;
+            score = 0; lives = 5; combo = 0;
+            items = []; enemies = []; particles = []; explosions = []; beams = [];
+            doubleScore = false; shieldActive = false; vortexActive = false; supernovaActive = false;
+            doubleTimer=shieldTimer=vortexTimer=supernovaTimer=0;
+            bossActive = false;
+            playerX = (W - playerW)/2;
+            spawnCounter = 0;
+            updateUI();
+            msgDiv.innerHTML = '🌌 KOSMOS DIPULIHKAN! KUMPULKAN KRISTAL & HANCURKAN VOID 🌌';
+        }
+        
+        // ---------- EVENT HANDLERS (keyboard, mouse, touch) ----------
+        function keyDown(e) {
+            if(e.key === 'ArrowLeft') { moveLeft=true; e.preventDefault(); }
+            if(e.key === 'ArrowRight') { moveRight=true; e.preventDefault(); }
+            if(e.key === ' ' || e.key === 'Space') { activateSupernova(); e.preventDefault(); }
+        }
+        function keyUp(e) {
+            if(e.key === 'ArrowLeft') moveLeft=false;
+            if(e.key === 'ArrowRight') moveRight=false;
+        }
+        function handlePointerMove(e) {
+            e.preventDefault();
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = W / rect.width;
+            let clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            let canvasX = (clientX - rect.left) * scaleX;
+            canvasX = Math.min(Math.max(canvasX, 0), W);
+            pointerX = canvasX;
+            pointerActive = true;
+            if(gameActive) playerX = Math.min(Math.max(pointerX - playerW/2, 0), W - playerW);
+        }
+        function handlePointerEnd(e) { pointerActive=false; pointerX=null; e.preventDefault(); }
+        function handlePointerStart(e) { e.preventDefault(); handlePointerMove(e); }
+        
+        window.addEventListener('load', ()=>{
+            resetGame();
+            gameLoop();
+            window.addEventListener('keydown', keyDown);
+            window.addEventListener('keyup', keyUp);
+            canvas.addEventListener('mousemove', handlePointerMove);
+            canvas.addEventListener('mousedown', handlePointerStart);
+            window.addEventListener('mouseup', handlePointerEnd);
+            canvas.addEventListener('touchmove', handlePointerMove, {passive:false});
+            canvas.addEventListener('touchstart', handlePointerStart, {passive:false});
+            canvas.addEventListener('touchend', handlePointerEnd);
+            document.getElementById('resetBtn').addEventListener('click', ()=>{ resetGame(); });
+            window.addEventListener('resize', ()=> { resizeCanvas(); if(!gameActive) resetGame(); });
+        });
+    })();
+</script>
+</body>
+</html>
